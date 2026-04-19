@@ -1,4 +1,6 @@
 import streamlit as st
+import matplotlib.pyplot as plt
+import seaborn as sns
 import pandas as pd
 import json
 from app.db import get_conn
@@ -68,7 +70,7 @@ def admin_dashboard():
 
     menu = st.sidebar.radio(
         "Admin Menu",
-        ["Parents", "Children", "Screenings", "Questions", "Settings"]
+        ["Parents", "Children", "Screenings","Dashboard Analytics", "Questions", "Settings"]
     )
 
     conn = get_conn()
@@ -150,6 +152,77 @@ def admin_dashboard():
             ]
         )
         st.dataframe(df, use_container_width=True)
+
+    elif menu == "Dashboard Analytics":
+        st.subheader("📊 System Analytics Dashboard")
+
+        # Fetch Data
+        c.execute("SELECT age, gender FROM children")
+        children_data = c.fetchall()
+
+        c.execute("SELECT risk_level, created_at FROM screenings")
+        screening_data = c.fetchall()
+
+        if not children_data:
+            st.warning("No data available yet.")
+            return
+
+        # Convert to DataFrames
+        df_children = pd.DataFrame(children_data, columns=["Age", "Gender"])
+        df_screenings = pd.DataFrame(screening_data, columns=["Risk Level", "Date"])
+
+        # 📌 1. TOTAL STATS
+        st.markdown("### 📌 Overview")
+
+        col1, col2 = st.columns(2)
+        col1.metric("Total Children", len(df_children))
+        col2.metric("Total Screenings", len(df_screenings))
+
+        # 📌 2. GENDER DISTRIBUTION
+        st.markdown("### 👶 Gender Distribution")
+
+        gender_counts = df_children["Gender"].value_counts()
+
+        fig1, ax1 = plt.subplots()
+        ax1.pie(gender_counts, labels=gender_counts.index, autopct='%1.1f%%')
+        ax1.set_title("Gender Distribution")
+        st.pyplot(fig1)
+
+        # 📌 3. AGE DISTRIBUTION
+        st.markdown("### 🎂 Age Distribution")
+
+        fig2, ax2 = plt.subplots()
+        ax2.hist(df_children["Age"], bins=10)
+        ax2.set_title("Age Distribution")
+        ax2.set_xlabel("Age")
+        ax2.set_ylabel("Count")
+        st.pyplot(fig2)
+
+        # 📌 4. RISK LEVEL DISTRIBUTION
+        if not df_screenings.empty:
+            st.markdown("### 🚨 Risk Level Distribution")
+
+            risk_counts = df_screenings["Risk Level"].value_counts()
+
+            fig3, ax3 = plt.subplots()
+            ax3.pie(risk_counts, labels=risk_counts.index, autopct='%1.1f%%')
+            ax3.set_title("Risk Levels")
+            st.pyplot(fig3)
+
+        # 📌 5. SCREENING TREND
+        if not df_screenings.empty:
+            st.markdown("### 📈 Screening Trend Over Time")
+
+            df_screenings["Date"] = pd.to_datetime(df_screenings["Date"])
+
+            trend = df_screenings.groupby(df_screenings["Date"].dt.date).size()
+
+            fig4, ax4 = plt.subplots()
+            ax4.plot(trend.index, trend.values, marker='o')
+            ax4.set_title("Screenings Over Time")
+            ax4.set_xlabel("Date")
+            ax4.set_ylabel("Number of Screenings")
+            st.pyplot(fig4)
 
     # 📝 QUESTIONS (EDIT / ADD / DELETE
 
